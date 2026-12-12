@@ -11,8 +11,8 @@ def load_data_to_postgres():
     print("🔌 Connecting to PostgreSQL database...")
     
     # Database connection parameters (Modify if your local setup uses a different password/user)
-    db_user = os.getenv("DB_USER", "postgres")
-    db_password = os.getenv("DB_PASSWORD", "postgres")
+    db_user = os.getenv("DB_USER", "YOUR DB_USERNAME")
+    db_password = os.getenv("DB_PASSWORD", "YOUR DB_PASSWORD")
     db_host = os.getenv("DB_HOST", "localhost")
     db_port = os.getenv("DB_PORT", "5432")
     db_name = os.getenv("DB_NAME", "nz_pipeline_db")
