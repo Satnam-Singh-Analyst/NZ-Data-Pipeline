@@ -1,0 +1,62 @@
+// ============================================================================
+// NZ-Data-Pipeline - corrected DAX measures
+// IMPORTANT: the .pbix binary in this repo has NOT been updated (it can only
+// be edited in Power BI Desktop / Tabular Editor). Paste these measures in,
+// rename the "Revenue" measures as noted, retitle the page to disclose that
+// the data is synthetic, and replace the Avg-Revenue donut with Total/Share
+// by region (averages are not parts of a whole).
+// Data is synthetic (seed 42). Verified: total 29,405,202; mean per cell
+// 117,620.81; latest-quarter QoQ (2025-Q1 vs 2024-Q4) = -2.66%, NOT 24.89%.
+// ============================================================================
+
+// Rename in Desktop: "Total Revenue" -> "Total Synthetic Metric Value"
+Total Synthetic Metric Value =
+SUM ( fact_regional_metrics[metric_value] )
+
+// Mean per fact row (region x quarter x category cell) - state the grain.
+Avg Synthetic Metric Value (per cell) =
+AVERAGE ( fact_regional_metrics[metric_value] )
+
+Regional Share % =
+DIVIDE (
+    [Total Synthetic Metric Value],
+    CALCULATE ( [Total Synthetic Metric Value], REMOVEFILTERS ( dim_region ) )
+)
+
+Running Total =
+CALCULATE (
+    [Total Synthetic Metric Value],
+    WINDOW (
+        1, ABS,
+        0, REL,
+        ALLSELECTED ( fact_regional_metrics[year_quarter] ),
+        ORDERBY ( fact_regional_metrics[year_quarter], ASC )
+    )
+)
+// Running Total needs quarter context (line chart). In a card it collapses
+// to the grand total. Sort the visual by year_quarter, not by the measure.
+
+// CORRECTED QoQ for a card: explicitly find latest and previous quarter.
+// The old OFFSET measure had no current-quarter row in card context, so it
+// compared the latest quarter with the cumulative prior total (24.89%).
+// 'YYYY-Qn' text sorts lexicographically, so MAX / "< LatestQ" work here;
+// a real date dimension with a sort key is the robust design.
+Latest Quarter QoQ % =
+VAR LatestQ =
+    CALCULATE ( MAX ( fact_regional_metrics[year_quarter] ), ALLSELECTED ( fact_regional_metrics ) )
+VAR PrevQ =
+    CALCULATE (
+        MAX ( fact_regional_metrics[year_quarter] ),
+        FILTER ( ALLSELECTED ( fact_regional_metrics ), fact_regional_metrics[year_quarter] < LatestQ )
+    )
+VAR LatestValue =
+    CALCULATE ( [Total Synthetic Metric Value], fact_regional_metrics[year_quarter] = LatestQ )
+VAR PrevValue =
+    CALCULATE ( [Total Synthetic Metric Value], fact_regional_metrics[year_quarter] = PrevQ )
+RETURN
+    DIVIDE ( LatestValue - PrevValue, PrevValue )
+// Label the card "Latest quarter QoQ (2025-Q1)" and format as percent.
+// Expected value on committed data: -2.66%.
+
+Total Regions Selected =
+DISTINCTCOUNT ( dim_region[region_id] )
