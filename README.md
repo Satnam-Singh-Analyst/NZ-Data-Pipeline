@@ -1,119 +1,74 @@
-# NZ Regional Metrics ETL & Power BI Pipeline (synthetic demo data)
+# NZ Data Pipeline — ETL to Power BI (Synthetic Data Demo)
 
-An end-to-end BI pipeline demonstration: Python generates a **synthetic**
-dataset, cleans it, loads it into a PostgreSQL star schema, and Power BI
-visualises it with DAX measures.
+An end-to-end ETL demonstration: Python generates and cleans a dataset,
+loads it into a PostgreSQL star schema, and Power BI reports on it with
+DAX time-intelligence measures.
 
-> **How this was built:** with AI assistance (Gemini), then audited line by line against the code and data. Claims below describe what the current code actually does, including its limitations.
+> **Data is synthetic.** Values are generated in Python with a fixed random
+> seed (42) — they are not real regional revenue or economic statistics, and
+> regional rankings are random noise. This project demonstrates pipeline
+> mechanics, not economic findings.
+>
+> Built with AI assistance (Gemini), then audited and corrected. The fixed
+> dashboard is the Power BI Project in `powerbi/NZ Data Pipeline Fixed/`;
+> the root `.pbix` and screenshots are pre-fix until regenerated in
+> Power BI Desktop.
 
-## Data provenance - read this first
+## Question
 
-**The data is synthetic.** `scripts/generate_synthetic_data.py` generates
-uniform random integers (NumPy, seed 42, values 45,000-179,999) for every
-region x quarter x category combination. There is no API call, no Stats NZ
-source, and no real regional revenue. Category labels (Infrastructure,
-Economic, Logistics, Trade, Regional) are undefined demo labels, and every
-region is drawn from the same distribution, so regional rankings are random
-noise (Otago ranking first is a random draw, not an economic finding).
-No economic conclusion should be drawn from this dashboard. The project
-demonstrates ETL, dimensional modelling and DAX; replacing the generator with
-a real source (for example a defined Stats NZ regional series) is the next step.
+Can a small Python → PostgreSQL → Power BI pipeline reliably turn raw
+quarterly regional data into a dashboard whose time-intelligence measures
+(QoQ change, category share) are actually correct?
 
-Committed dataset: 250 rows = 10 regions x 5 quarters (2024-Q1 to 2025-Q1) x
-5 categories, one row per region-quarter-category. `data/raw_public_data.csv`
-and `data/cleaned_public_data.csv` are byte-identical because the generated
-data has no missing values, duplicates or stray whitespace for the cleaner to
-change (the filenames are historical; the data is not public data).
+## Answer
 
-## Verified arithmetic on the committed synthetic data
+Yes — with the measures fixed. On the synthetic demo data (250 cells,
+seed 42): total metric value **29,405,202**, mean per cell **117,620.81**,
+and quarter-on-quarter movement of −8.89%, −7.69%, +12.45%, then
+**−2.66%** in the latest quarter. The largest category, Regional, is
+6,188,847 (**21.0%** of the total). The audit found the original QoQ card
+reported +24.89% because it divided the latest quarter by all previous
+quarters combined; the corrected measure compares consecutive quarters.
 
-- Total of all metric values: **29,405,202** (dashboard card "$29.41M" - these
-  are synthetic units, not dollars of revenue).
-- Mean per region-quarter-category cell: **117,620.81** (card "$117.62K").
-- Quarterly totals: 2024-Q1 6,367,154; Q2 5,800,863; Q3 5,354,702;
-  Q4 6,021,325; 2025-Q1 5,861,158.
-- True quarter-on-quarter change: Q2 **-8.89%**, Q3 **-7.69%**, Q4 **+12.45%**,
-  2025-Q1 **-2.66%**. The dashboard card previously showed **24.89%**, which is
-  not QoQ growth: it is the latest quarter divided by the cumulative total of
-  the previous four quarters, caused by evaluating an OFFSET-based measure in
-  a card with no quarter context. See `docs/corrected-measures.dax`.
+**So what:** the value is the verified mechanics — reproducible generation,
+validation that fails loudly, a constrained star schema, and DAX that
+survives filter context. The numbers themselves are synthetic and support
+no conclusion about any real region.
+## Pipeline
 
-![Dashboard Preview](images/Dashboard_Preview.png)
+1. `generate_synthetic_data.py` — creates 250 rows: 10 NZ regions ×
+   5 categories × 5 quarters, seed 42 for reproducibility.
+2. Cleaning script — type coercion and validation; missing values stay
+   missing (never filled with 0); grain uniqueness checked; failures exit
+   non-zero.
+3. PostgreSQL load — star schema (`fact` + region/category/date dimensions),
+   NOT NULL and unique-grain constraints, credentials from environment
+   variables, row-count reconciliation after load.
+4. Power BI — DAX measures including quarter-on-quarter change with
+   `OFFSET`/`WINDOW` and a calculation group.
 
-The screenshot/PBIX still show the old card value and "revenue" wording: the
-PBIX binary cannot be edited outside Power BI Desktop. Paste in the corrected
-measures from `docs/corrected-measures.dax`, rename "Total Revenue" to
-"Total Synthetic Metric Value" (and "Avg Revenue" likewise), retitle the page
-to disclose synthetic data, and change the donut from Avg Revenue by region
-(averages are not parts of a whole) to Total/Share by region.
+## Corrected figures
 
-## Architecture
+- Total synthetic metric value: **29,405,202**; mean per cell **117,620.81**
+- Quarter-on-quarter: −8.89%, −7.69%, **+12.45%**, **−2.66%** (latest).
+  An earlier version reported +24.89% — that measure divided the latest
+  quarter by all previous quarters combined in card context. Fixed.
 
-```text
-scripts/generate_synthetic_data.py  (seeded synthetic generator, 5 quarters)
-  -> data/raw_public_data.csv
-scripts/data_cleaner.py             (strip, validate, dedupe; missing stays missing)
-  -> data/cleaned_public_data.csv
-sql/schema.sql                      (apply manually - loader assumes it exists)
-scripts/db_loader.py                (SQLAlchemy + psycopg2, one transaction)
-  -> PostgreSQL star schema
-NZ-Data-Pipeline.pbix               (Power BI report; see corrected measures)
-```
+## How to run the dashboard
 
-Star schema: `fact_regional_metrics` (grain: region x quarter x category)
-with `dim_region` (10 regions) and `dim_category` (5 categories). Known
-limitations: no date dimension (quarter is text `YYYY-Qn`, which sorts
-correctly only because of that format), dimension tables have no attributes,
-and `dim_category` is modelled but not used in any visual. Any modern
-PostgreSQL works; nothing requires PostgreSQL 18 specifically.
+1. Open `powerbi/NZ Data Pipeline Fixed/NZ Data Pipeline Fixed.pbip`
+   in Power BI Desktop.
+2. **Transform data → Manage parameters → CsvPath**: set the full path to
+   the included CSV, **without quote marks**.
+3. **Home → Refresh** and check the figures above (QoQ card: −2.7%).
+4. **File → Save as → Power BI file (.pbix)**.
 
-## DAX measures
 
-Total, average-per-cell, regional share (`REMOVEFILTERS(dim_region)`),
-running total (`WINDOW(1, ABS, 0, REL, ...)` over quarters) and the corrected
-latest-quarter QoQ measure are in `docs/corrected-measures.dax`, with notes
-on filter context. Exact DAX inside the PBIX is not plain-text in this repo,
-so that file is the paste-in source of truth.
 
-## How to run locally
 
-Run from the repository root (scripts use relative `data/...` paths).
+## Limitations
 
-```bash
-git clone https://github.com/Satnam-Singh-Analyst/NZ-Data-Pipeline.git
-cd NZ-Data-Pipeline
-pip install -r requirements.txt
-
-# 1. Generate + clean the synthetic data (reproduces the committed CSVs)
-python scripts/generate_synthetic_data.py
-python scripts/data_cleaner.py
-
-# 2. Create the database and schema
-createdb nz_pipeline_db
-psql -d nz_pipeline_db -f sql/schema.sql
-
-# 3. Load (credentials via environment variables)
-export DB_HOST=localhost DB_PORT=5432 DB_NAME=nz_pipeline_db
-export DB_USER=<your-postgres-user> DB_PASSWORD=<your-postgres-password>
-python scripts/db_loader.py
-
-# 4. Open NZ-Data-Pipeline.pbix in Power BI Desktop, refresh, and apply
-#    docs/corrected-measures.dax before quoting any number.
-```
-
-## Repository structure
-
-```text
-scripts/generate_synthetic_data.py
-scripts/data_cleaner.py
-scripts/db_loader.py
-sql/schema.sql
-data/raw_public_data.csv
-data/cleaned_public_data.csv
-docs/corrected-measures.dax
-images/Dashboard_Preview.png
-NZ-Data-Pipeline.pbix
-requirements.txt
-.gitignore
-README.md
-```
+- Synthetic data: no real-world conclusion can be drawn from the values.
+- 250 rows is a demonstration scale, not a production volume test.
+- The PostgreSQL load path and the CSV path in the PBIP are two routes to
+  the same demo data; the PBIP uses CSV so it refreshes anywhere.
