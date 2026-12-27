@@ -1,0 +1,115 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.14.0/schema.json",
+  "name": "e1b309589820d9ed05e0",
+  "position": {
+    "x": 366,
+    "y": 282,
+    "z": 7,
+    "height": 156,
+    "width": 1188,
+    "tabOrder": 7
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_regional_metrics"
+                    }
+                  },
+                  "Property": "Total Synthetic Metric Value"
+                }
+              },
+              "queryRef": "fact_regional_metrics.Total Synthetic Metric Value",
+              "nativeQueryRef": "Total Synthetic Metric Value"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_regional_metrics"
+                    }
+                  },
+                  "Property": "Latest Quarter QoQ %"
+                }
+              },
+              "queryRef": "fact_regional_metrics.Latest Quarter QoQ %",
+              "nativeQueryRef": "Latest Quarter QoQ %",
+              "displayName": "Latest Quarter QoQ % (2025-Q1)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_regional_metrics"
+                    }
+                  },
+                  "Property": "Avg Synthetic Metric Value (per cell)"
+                }
+              },
+              "queryRef": "fact_regional_metrics.Avg Synthetic Metric Value (per cell)",
+              "nativeQueryRef": "Avg Synthetic Metric Value (per cell)"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "fact_regional_metrics"
+                  }
+                },
+                "Property": "Total Synthetic Metric Value"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "objects": {
+      "value": [
+        {
+          "properties": {
+            "horizontalAlignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'center'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "ThemeDataColor": {
+                      "ColorId": 3,
+                      "Percent": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

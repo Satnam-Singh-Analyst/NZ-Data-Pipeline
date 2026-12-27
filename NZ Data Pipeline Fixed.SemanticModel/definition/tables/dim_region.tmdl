@@ -1,0 +1,30 @@
+/// 10 regions. IDs derived deterministically (alphabetical) from the CSV so the project refreshes without PostgreSQL; matches the fact query's lookup.
+table dim_region
+	lineageTag: 8c40adb6-54e5-4c1e-91d3-813ca28d1281
+	column region_id
+		dataType: int64
+		lineageTag: 0dface35-a0e5-4473-81a9-4b52c8e62748
+		summarizeBy: none
+		sourceColumn: region_id
+		isKey
+		isHidden
+		formatString: 0
+	column region_name
+		dataType: string
+		lineageTag: 46482c94-f5ac-4ba4-b326-2763c543f3cb
+		summarizeBy: none
+		sourceColumn: region_name
+	partition dim_region = m
+		mode: import
+		source =
+			let
+				Source = Csv.Document(File.Contents(CsvPath), [Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				Typed = Table.TransformColumnTypes(Headers, {{"Region", type text}}),
+				DistinctRegions = Table.Sort(Table.Distinct(Table.SelectColumns(Typed, {"Region"})), {{"Region", Order.Ascending}}),
+				WithId = Table.AddIndexColumn(DistinctRegions, "region_id", 1, 1, Int64.Type),
+				Renamed = Table.RenameColumns(WithId, {{"Region", "region_name"}}),
+				Result = Table.SelectColumns(Renamed, {"region_id", "region_name"})
+			in
+				Result
+	annotation PBI_ResultType = Table

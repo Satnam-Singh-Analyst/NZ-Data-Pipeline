@@ -1,0 +1,11 @@
+relationship b25cf0ca-20b6-4f04-96f7-a83a4631eae0
+	fromColumn: fact_regional_metrics.region_id
+	toColumn: dim_region.region_id
+
+relationship 66e69b6b-a39c-4cec-9ecb-1d4561b366bd
+	fromColumn: fact_regional_metrics.category_id
+	toColumn: dim_category.category_id
+
+relationship 932423b6-55ff-4fc7-a550-a449e8b5d4ff
+	fromColumn: fact_regional_metrics.quarter_start
+	toColumn: Dim_Date.Date

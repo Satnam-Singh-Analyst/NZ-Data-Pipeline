@@ -1,0 +1,30 @@
+/// 5 synthetic demo categories (undefined labels). Now actually used: the donut shows total/share by category.
+table dim_category
+	lineageTag: 60725f41-6a90-45a9-b1a3-29a396d0caf2
+	column category_id
+		dataType: int64
+		lineageTag: 605cf8be-0117-48eb-a221-d92696e60f3f
+		summarizeBy: none
+		sourceColumn: category_id
+		isKey
+		isHidden
+		formatString: 0
+	column category_name
+		dataType: string
+		lineageTag: aa81a6b5-4b1a-408d-9826-11923f696b42
+		summarizeBy: none
+		sourceColumn: category_name
+	partition dim_category = m
+		mode: import
+		source =
+			let
+				Source = Csv.Document(File.Contents(CsvPath), [Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				Typed = Table.TransformColumnTypes(Headers, {{"Category", type text}}),
+				DistinctCategories = Table.Sort(Table.Distinct(Table.SelectColumns(Typed, {"Category"})), {{"Category", Order.Ascending}}),
+				WithId = Table.AddIndexColumn(DistinctCategories, "category_id", 1, 1, Int64.Type),
+				Renamed = Table.RenameColumns(WithId, {{"Category", "category_name"}}),
+				Result = Table.SelectColumns(Renamed, {"category_id", "category_name"})
+			in
+				Result
+	annotation PBI_ResultType = Table

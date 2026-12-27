@@ -1,0 +1,113 @@
+/// Grain: one row per region x quarter x category (250 rows). SYNTHETIC demo data (NumPy seed 42, uniform 45,000-179,999) - not real NZ revenue.
+table fact_regional_metrics
+	lineageTag: 86c30ed1-70db-47cb-bf2f-96713e2d60ff
+	/// Sum of synthetic metric values in context. Renamed from 'Total Revenue': these are synthetic units, not dollars.
+	measure 'Total Synthetic Metric Value' =
+			SUM ( fact_regional_metrics[metric_value] )
+		formatString: #,##0
+		lineageTag: d815b4cc-b9d5-43cd-b532-2450c0d61b61
+	/// Mean per fact row (region x quarter x category cell). Renamed from 'Avg Revenue'. Averages are not parts of a whole - do not use in a donut/pie.
+	measure 'Avg Synthetic Metric Value (per cell)' =
+			AVERAGE ( fact_regional_metrics[metric_value] )
+		formatString: #,##0.00
+		lineageTag: 08e523f2-2de3-4063-ba53-eb73c43bff99
+	/// Share of the all-region total in context (100% when no region is selected).
+	measure 'Regional Share %' =
+			DIVIDE (
+			    [Total Synthetic Metric Value],
+			    CALCULATE ( [Total Synthetic Metric Value], REMOVEFILTERS ( dim_region ) )
+			)
+		formatString: 0.0%
+		lineageTag: bae626a5-0ede-4bc2-aa64-81f2bebe4321
+	/// Cumulative total by quarter. Needs quarter context (line chart); in a card it collapses to the grand total. Sort the visual by year_quarter, not by this measure.
+	measure 'Running Total' =
+			CALCULATE (
+			    [Total Synthetic Metric Value],
+			    WINDOW (
+			        1, ABS,
+			        0, REL,
+			        ALLSELECTED ( fact_regional_metrics[year_quarter] ),
+			        ORDERBY ( fact_regional_metrics[year_quarter], ASC )
+			    )
+			)
+		formatString: #,##0
+		lineageTag: e7531c80-8794-449a-9dcf-ed6aa1a9f0ed
+	/// CORRECTED QoQ for a card: explicitly finds latest and previous quarter. The old OFFSET measure had no current-quarter row in card context, so it compared the latest quarter with the cumulative prior total (24.89%). Expected on committed data: -2.66% (2025-Q1 vs 2024-Q4). Respects the region slicer.
+	measure 'Latest Quarter QoQ %' =
+			VAR LatestQ =
+			    CALCULATE ( MAX ( fact_regional_metrics[year_quarter] ), ALLSELECTED ( fact_regional_metrics ) )
+			VAR PrevQ =
+			    CALCULATE (
+			        MAX ( fact_regional_metrics[year_quarter] ),
+			        FILTER ( ALLSELECTED ( fact_regional_metrics ), fact_regional_metrics[year_quarter] < LatestQ )
+			    )
+			VAR LatestValue =
+			    CALCULATE ( [Total Synthetic Metric Value], fact_regional_metrics[year_quarter] = LatestQ )
+			VAR PrevValue =
+			    CALCULATE ( [Total Synthetic Metric Value], fact_regional_metrics[year_quarter] = PrevQ )
+			RETURN
+			    DIVIDE ( LatestValue - PrevValue, PrevValue )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 8df2012d-df8a-485a-9b53-059e4966b9ed
+	/// Distinct regions in context (10 with no selection). Replaces the old card, which was a Count of region_name relabelled.
+	measure 'Total Regions Selected' =
+			DISTINCTCOUNT ( dim_region[region_id] )
+		formatString: #,##0
+		lineageTag: 23955439-0e26-440a-81ab-7fea759837ec
+	column metric_id
+		dataType: int64
+		lineageTag: 753896b3-272e-4122-9b4c-223ae849956c
+		summarizeBy: none
+		sourceColumn: metric_id
+		isHidden
+		formatString: 0
+	column region_id
+		dataType: int64
+		lineageTag: 173a4876-64cc-48c2-8886-d64b98843943
+		summarizeBy: none
+		sourceColumn: region_id
+		isHidden
+		formatString: 0
+	column category_id
+		dataType: int64
+		lineageTag: 9cfc9c32-fb10-499f-84cc-58d67c598fe6
+		summarizeBy: none
+		sourceColumn: category_id
+		isHidden
+		formatString: 0
+	column year_quarter
+		dataType: string
+		lineageTag: 948913d7-fab0-45f8-afb7-ffdf62f3eeab
+		summarizeBy: none
+		sourceColumn: year_quarter
+	column quarter_start
+		dataType: dateTime
+		lineageTag: c3bbcfa5-54c0-4cc1-b789-740f5734193d
+		summarizeBy: none
+		sourceColumn: quarter_start
+		isHidden
+		formatString: yyyy-mm-dd
+	column metric_value
+		dataType: int64
+		lineageTag: 0a11f813-7dfe-4cbb-8179-0e9816dfe76d
+		summarizeBy: none
+		sourceColumn: metric_value
+		formatString: #,##0
+	partition fact_regional_metrics = m
+		mode: import
+		source =
+			let
+				Source = Csv.Document(File.Contents(CsvPath), [Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				Typed = Table.TransformColumnTypes(Headers, {{"Region", type text}, {"Year_Quarter", type text}, {"Metric_Value", Int64.Type}, {"Category", type text}}),
+				Regions = Table.AddIndexColumn(Table.Sort(Table.Distinct(Table.SelectColumns(Typed, {"Region"})), {{"Region", Order.Ascending}}), "region_id", 1, 1, Int64.Type),
+				Categories = Table.AddIndexColumn(Table.Sort(Table.Distinct(Table.SelectColumns(Typed, {"Category"})), {{"Category", Order.Ascending}}), "category_id", 1, 1, Int64.Type),
+				WithRegion = Table.ExpandTableColumn(Table.NestedJoin(Typed, {"Region"}, Regions, {"Region"}, "r", JoinKind.LeftOuter), "r", {"region_id"}, {"region_id"}),
+				WithCategory = Table.ExpandTableColumn(Table.NestedJoin(WithRegion, {"Category"}, Categories, {"Category"}, "c", JoinKind.LeftOuter), "c", {"category_id"}, {"category_id"}),
+				WithDate = Table.AddColumn(WithCategory, "quarter_start", each #date(Number.FromText(Text.BeforeDelimiter([Year_Quarter], "-")), (Number.FromText(Text.AfterDelimiter([Year_Quarter], "Q")) - 1) * 3 + 1, 1), type date),
+				WithId = Table.AddIndexColumn(WithDate, "metric_id", 1, 1, Int64.Type),
+				Renamed = Table.RenameColumns(WithId, {{"Year_Quarter", "year_quarter"}, {"Metric_Value", "metric_value"}}),
+				Result = Table.SelectColumns(Renamed, {"metric_id", "region_id", "category_id", "year_quarter", "quarter_start", "metric_value"})
+			in
+				Result
+	annotation PBI_ResultType = Table

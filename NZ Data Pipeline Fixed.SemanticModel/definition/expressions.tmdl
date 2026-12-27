@@ -1,0 +1,4 @@
+/// Full Windows path to cleaned_public_data.csv supplied in this zip. Edit in Transform data > Manage parameters. Paste the path WITHOUT surrounding quotes.
+expression CsvPath = "C:\bi\NZ Data Pipeline Fixed\cleaned_public_data.csv" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 7afc002a-c431-4995-86e9-c8ade5235baf
+	annotation PBI_ResultType = Text
